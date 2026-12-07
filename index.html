@@ -139,9 +139,10 @@ div.g1step{cursor:default}
 .g1step .acts2{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:6px}
 .stp{display:flex;flex-direction:column;gap:14px}
 .stp .task{font-family:var(--f-display);font-size:clamp(34px,6vw,54px);font-weight:700;color:var(--btn);line-height:1}
-.stp .frames svg{width:100%;max-width:520px;height:auto}
+.stp .olcha svg{width:100%;max-width:420px;height:auto;display:block}
+.g1viz.olv svg{width:min(100%,300px);height:auto;background:#fff;border-radius:10px}
 .stp .srow{display:flex;align-items:center;gap:12px;font-family:var(--f-display);font-size:clamp(24px,4vw,34px);font-weight:600;padding:8px 12px;border-radius:12px;border:2px solid transparent}
-.stp .srow .sn{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--paper);border:1px solid var(--line);font-size:15px;color:var(--ink-2)}
+.stp .srow .sn{flex:none;min-width:44px;height:32px;padding:0 6px;border-radius:50%;display:grid;place-items:center;background:var(--paper);border:1px solid var(--line);font-size:15px;color:var(--ink-2)}
 .stp .srow.cur{border-color:var(--btn);background:var(--sheet)}
 .stp .srow.done{color:var(--ok)}
 .stp .srow.done .sn{background:var(--ok);color:#fff;border:0}
@@ -254,7 +255,8 @@ div.g1step{cursor:default}
 #v-duel:fullscreen{background:var(--board);overflow:auto;padding:12px}
 #v-duel:fullscreen .board{min-height:calc(100vh - 24px);box-sizing:border-box}
 .adisp{min-height:52px;border-radius:12px;border:2px solid var(--pc);background:rgba(0,0,0,.18);display:flex;align-items:center;padding:6px 14px;font-family:var(--f-display);font-size:28px;font-weight:600;color:var(--board-ink);letter-spacing:.02em;overflow:hidden;word-break:break-all}
-.adisp .ph{font-size:15px;font-weight:500;opacity:.55;letter-spacing:0}
+.adisp .ph{font-size:15px;font-weight:500;opacity:.55;letter-spacing:0;word-break:normal;line-height:1.2}
+.players.n3 .adisp .ph,.players.n4 .adisp .ph{font-size:13px}
 .adisp.ok{border-color:#55C487;background:rgba(85,196,135,.25)} .adisp.no{border-color:#F07A6A;background:rgba(240,122,106,.25)}
 .kpad{display:grid;gap:6px;touch-action:manipulation}
 .kpad.knum{grid-template-columns:repeat(3,1fr)} .kpad.kabc{grid-template-columns:repeat(6,1fr)}
@@ -665,7 +667,8 @@ const G1_KINDS = {
   otib:    { t:"10 dan o‘tib qo‘shish",   no:4, ex:"8 + 5 = □",  d:"To‘liq o‘nlikni ajratish: 8 + 5 = 8 + 2 + 3 = 13 (11–12-darslar)." },
   otayir:  { t:"Bo‘laklab ayirish",       no:5, ex:"13 − 5 = □", d:"Ayriluvchini bo‘laklaymiz: 13 − 5 = (13 − 3) − 2 = 8 (15–16-darslar)." },
   onlik:   { t:"O‘nlikdan ayirish",       no:6, ex:"12 − 8 = □", d:"O‘nlikdan ayirib, birliklarni qo‘shamiz: 12 − 8 = (10 − 8) + 2 = 4 (17–18-darslar)." },
-  aralash1:{ t:"Aralash: 20 ichida",      no:7, ex:"9 + 7, 15 − 8", d:"4–6-bosqich misollari aralash. Ayirishda ikkala usul navbat bilan ko‘rsatiladi." }
+  aralash1:{ t:"Aralash: 20 ichida",      no:7, ex:"9 + 7, 15 − 8", d:"4–6-bosqich misollari aralash. Ayirishda ikkala usul navbat bilan ko‘rsatiladi." },
+  katta:   { t:"Katta sonlar bilan",      no:8, ex:"38 + 5, 44 − 8", d:"Iqtidorlilar uchun, 100 gacha: avval yaxlit o‘nlikka yetkaz yoki yaxlit o‘nlikkacha ayir." }
 };
 Object.keys(G1_KINDS).forEach(k => GEN_KINDS[k] = G1_KINDS[k].t);
 const genKindsFor = g => +g<=1 ? Object.keys(G1_KINDS) : Object.keys(GEN_KINDS).filter(k=>!G1_KINDS[k]);
@@ -706,14 +709,22 @@ const fill = (arr, n, v) => { for (let i=0;i<n;i++) arr.push(v); return arr; };
 const pad20 = arr => { while (arr.length<20) arr.push(""); return arr; };
 const vizHTML = (cells, way) => `<div class="g1viz">${tenFrames(cells)}${way?`<div class="way num">${way}</div>`:""}</div>`;
 /* Variantlar: avval bolalar ko'p qiladigan xatolar, keyin yaqin sonlar */
-function g1Opts(a, traps){
-  const c=[]; [...traps, a+1, a-1, a+2, a-2, a+10, a-10].forEach(v=>{ if (Number.isInteger(v) && v>=0 && v<=20 && v!==a && !c.includes(v) && c.length<3) c.push(v); });
+function g1Opts(a, traps, max){
+  max = max || 20;
+  const c=[]; [...traps, a+1, a-1, a+2, a-2, a+10, a-10].forEach(v=>{ if (Number.isInteger(v) && v>=0 && v<=max && v!==a && !c.includes(v) && c.length<3) c.push(v); });
   return [a, ...c].map(String);
 }
 function genG1(kind){
+  if (kind==="katta"){
+    const add=Math.random()<.5;
+    if (add){ const [x,y]=pickAdd(true), O=olchaSpec("otib",x,y), a=x+y, need=O.T-x, rest=y-need, way=`${x} + ${need} = ${O.T}, ${O.T} + ${rest} = ${a}`, opts=g1Opts(a,[a-10,a-1,a+1],99);
+      return { gen:true, g1:true, kind, type:"choice", q:`${x} + ${y} = □`, answer:String(a), options:opts, shown:shuffle(opts), explain:`${y} ni olchalarga ajratamiz: ${need} va ${rest}. Avval ${O.T} ga yetkazamiz.`, way, viz:`<div class="g1viz olv">${olchaSVG(O,99)}<div class="way num">${esc(way)}</div></div>`, lessonId:"gen:katta" }; }
+    const [c,y]=pickSub(true), O=olchaSpec("otayir",c,y), a=c-y, u=c-O.T, more=y-u, way=`${c} − ${u} = ${O.T}, ${O.T} − ${more} = ${a}`, opts=g1Opts(a,[a+10,O.T+(y-u)-0,a+1].filter(v=>v!==a),99);
+    return { gen:true, g1:true, kind, type:"choice", q:`${c} − ${y} = □`, answer:String(a), options:opts, shown:shuffle(opts), explain:`${y} ni olchalarga ajratamiz: ${u} va ${more}. Avval ${O.T} gacha ayiramiz.`, way, viz:`<div class="g1viz olv">${olchaSVG(O,99)}<div class="way num">${esc(way)}</div></div>`, lessonId:"gen:katta" };
+  }
   const mixed = kind==="aralash1";
   if (mixed) kind = pickOne(["otib","otib","otayir","onlik"]);
-  let q, a, ex, way, cells, traps=[];
+  let q, a, ex, way, cells, traps=[], olcha=null;
   if (kind==="tarkib"){
     const n=RN(3,10), x=RN(1,n-1); a=n-x;
     q = Math.random()<.5 ? `${n} = ${x} + □` : `${n} = □ + ${x}`;
@@ -734,95 +745,139 @@ function genG1(kind){
   } else if (kind==="otib"){
     let x, y; do { x=RN(2,9); y=RN(2,9); } while (x+y<=10);
     a=x+y; q=`${x} + ${y} = □`;
-    const big=Math.max(x,y), sm=Math.min(x,y), need=10-big, rest=sm-need;
-    way = x>=y ? `${x} + ${y} = (${x} + ${need}) + ${rest} = 10 + ${rest} = ${a}`
-               : `${x} + ${y} = ${y} + ${x} = (${y} + ${need}) + ${rest} = 10 + ${rest} = ${a}`;
-    ex = `${big} ni 10 gacha to‘ldiramiz: ${sm} = ${need} + ${rest}.`;
-    traps=[a-10, a-1, a+1]; cells=pad20(fill(fill(fill([],big,"a"),need,"b"),rest,"b"));
+    const need=10-x, rest=y-need;
+    way = `${x} + ${need} = 10, 10 + ${rest} = ${a}`;
+    ex = `${y} ni olchalarga ajratamiz: ${need} va ${rest}. Birinchi olcha ${x} ni 10 gacha to‘ldiradi.`;
+    traps=[a-10, a-1, a+1]; cells=null; olcha=olchaSpec("otib", x, y);
   } else if (kind==="onlik"){ // o'nlikdan ayirish (17-dars): 12 − 8 = (10 − 8) + 2
     let c, y; do { c=RN(11,18); y=RN(2,9); } while (c-y>=10 || c-y<1);
     const u=c-10, fromTen=10-y; a=c-y; q=`${c} − ${y} = □`;
-    way=`${c} − ${y} = (10 − ${y}) + ${u} = ${fromTen} + ${u} = ${a}`;
-    ex=`${c} = 10 + ${u}. ${y} ni o‘nlikdan ayiramiz va ${u} birlikni qo‘shamiz.`;
+    way=`10 − ${y} = ${fromTen}, ${fromTen} + ${u} = ${a}`;
+    ex=`${c} ni olchalarga ajratamiz: 10 va ${u}. ${y} ni 10 dan ayiramiz, keyin ${u} ni qo‘shamiz.`;
     traps=[10+(y-u), y-u, a+1];      // ko'p uchraydigan xato: birliklardan ayira olmay, kattadan kichikni ayirish
-    cells=pad20(fill(fill(fill([],fromTen,"a"),y,"ax"),u,"a"));
+    cells=null; olcha=olchaSpec("onlik", c, y);
   } else { // otayir — bo'laklab ayirish (15-dars)
     let c, y; do { c=RN(11,18); y=RN(2,9); } while (c-y>=10 || c-y<1);
     const u=c-10, more=y-u; a=c-y; q=`${c} − ${y} = □`;
-    way=`${c} − ${y} = (${c} − ${u}) − ${more} = 10 − ${more} = ${a}`;
-    ex=`${y} ni bo‘laklaymiz: ${y} = ${u} + ${more}.`;
+    way=`${c} − ${u} = 10, 10 − ${more} = ${a}`;
+    ex=`${y} ni olchalarga ajratamiz: ${u} va ${more}. Avval 10 gacha ayiramiz, keyin qolganini.`;
     traps=[10+more, more, a+1];      // ko'p uchraydigan xato: kattadan kichikni ayirib yuborish (${y}−${u})
-    const cells0=fill(fill([],10-more,"a"),more,"ax"); cells=pad20(fill(cells0,u,"ax"));
+    cells=null; olcha=olchaSpec("otayir", c, y);
   }
   if (mixed && (kind==="otayir" || kind==="onlik")) ex = (kind==="onlik" ? "O‘nlikdan ayirish usuli. " : "Bo‘laklab ayirish usuli. ") + ex;
   const opts=g1Opts(a, traps);
-  return { gen:true, g1:true, kind, type:"choice", q, answer:String(a), options:opts, shown:shuffle(opts), explain:ex, way, viz:vizHTML(cells, way), lessonId:"gen:"+kind };
+  return { gen:true, g1:true, kind, type:"choice", q, answer:String(a), options:opts, shown:shuffle(opts), explain:ex, way, viz: olcha ? `<div class="g1viz olv">${olchaSVG(olcha, 99)}<div class="way num">${esc(way)}</div></div>` : vizHTML(cells, way), lessonId:"gen:"+kind };
 }
-/* ================= QADAM-BAQADAM YECHISH =================
-   Bola usulni o'zi bajaradi: har qadamda bitta kichik misol, o'nlik ramka har qadamdan keyin o'zgaradi. */
-const STEP_KINDS = ["otib","otayir","onlik"];
-function stepProblem(kind){
-  const F = (...parts) => { const c=[]; parts.forEach(([n,v])=>fill(c,n,v)); return c; };
+/* ================= OLCHA USULI (Naima Xusanova) =================
+   Son ikki "olcha"ga ajratiladi va ostida qatorlar yoziladi:
+   8 + 7 → (2)(5) → 10 + 5 = 15;  13 − 4 → (3)(1) → 13 − 3 = 10, 10 − 1 = 9;  12 − 8 → 12 = (10)(2) → 10 − 8 = 2, 2 + 2 = 4.
+   Har katak: val — son, ask — bola nechanchi qadamda yozadi, show — nechanchi qadamdan keyin ko'rinadi. */
+function olchaSpec(kind, n1, n2, tez){
   if (kind==="otib"){
-    let x, y; do { x=RN(2,9); y=RN(2,9); } while (x+y<=10);
-    const big=Math.max(x,y), sm=Math.min(x,y), need=10-big, rest=sm-need, a=x+y, swap=x<y;
-    return { task:`${x} + ${y}`, answer:a,
-      start: F([big,"a"],[10-big,""],[sm,"b"],[10-sm,""]),
-      steps:[
-        { p:`${big} + □ = 10`, ans:need, hint:`${swap?`Avval o‘rin almashtiramiz: ${x} + ${y} = ${y} + ${x}. `:""}Birinchi ramkada nechta bo‘sh katak bor?`,
-          after: F([big,"a"],[10-big,""],[sm,"b"],[10-sm,""]) },
-        { p:`${sm} = ${need} + □`, ans:rest, hint:`${sm} ni ikki bo‘lakka bo‘lamiz: ${need} tasi birinchi ramkaga o‘tadi. Nechtasi qoladi?`,
-          after: F([big,"a"],[need,"b"],[rest,"b"],[10-rest,""]) },
-        { p:`10 + ${rest} = □`, ans:a, hint:`Bitta to‘la o‘nlik va ${rest} ta birlik.`,
-          after: F([big,"a"],[need,"b"],[rest,"b"],[10-rest,""]) } ],
-      chain: `${x} + ${y} = ${swap?`${y} + ${x} = `:""}(${big} + ${need}) + ${rest} = 10 + ${rest} = ${a}` };
+    const T=n1-n1%10+10, need=T-n1, rest=n2-need, a=n1+n2;
+    if (tez) return { kind, top:[n1,"+",n2], a, under:2, oval:true, T, cL:{val:need, show:0}, cR:{val:rest, ask:0, show:1}, rows:[], topSlot:{val:a, ask:1, show:2} };
+    return { kind, top:[n1,"+",n2], a, under:2, oval:true, T,
+      cL:{val:need, ask:0, show:1}, cR:{val:rest, ask:1, show:2},
+      rows:[[{val:T,show:2},"+",{val:rest,show:2},{val:a,ask:2,show:3}]], topSlot:{val:a, show:3} };
   }
-  let c, y; do { c=RN(11,18); y=RN(2,9); } while (c-y>=10 || c-y<1);
-  const u=c-10, a=c-y;
+  const c=n1, y=n2, T=c-c%10, u=c-T, a=c-y;
   if (kind==="otayir"){
     const more=y-u;
-    return { task:`${c} − ${y}`, answer:a,
-      start: F([10,"a"],[u,"a"],[10-u,""]),
-      steps:[
-        { p:`${c} = 10 + □`, ans:u, hint:`${c} da bitta o‘nlik bor. Ikkinchi ramkada nechta birlik bor?`, after: F([10,"a"],[u,"a"],[10-u,""]) },
-        { p:`${y} = ${u} + □`, ans:more, hint:`${y} ni bo‘laklaymiz: avval ${u} ta birlikni olamiz. Yana nechta olish kerak?`, after: F([10,"a"],[u,"a"],[10-u,""]) },
-        { p:`${c} − ${u} = □`, ans:10, hint:`Ikkinchi ramkadagi ${u} ta birlikni olib tashlaymiz. Nechta qoldi?`, after: F([10,"a"],[u,"ax"],[10-u,""]) },
-        { p:`10 − ${more} = □`, ans:a, hint:`Yana ${more} tasini o‘nlikdan olamiz.`, after: F([10-more,"a"],[more,"ax"],[u,"ax"],[10-u,""]) } ],
-      chain: `${c} − ${y} = (${c} − ${u}) − ${more} = 10 − ${more} = ${a}` };
+    if (tez) return { kind, top:[c,"−",y], a, under:2, oval:false, T, cL:{val:u, show:0}, cR:{val:more, ask:0, show:1}, rows:[], topSlot:{val:a, ask:1, show:2} };
+    return { kind, top:[c,"−",y], a, under:2, oval:false, T,
+      cL:{val:u, ask:0, show:1}, cR:{val:more, ask:1, show:2},
+      rows:[[{val:c,show:2},"−",{val:u,show:2},{val:T,ask:2,show:3}], [{val:T,show:3},"−",{val:more,show:3},{val:a,ask:3,show:4}]], topSlot:{val:a, show:4} };
   }
-  // onlik: o'nlikdan ayirish
-  return { task:`${c} − ${y}`, answer:a,
-    start: F([10,"a"],[u,"b"],[10-u,""]),
-    steps:[
-      { p:`${c} = 10 + □`, ans:u, hint:`${c} ni o‘nlik va birliklarga ajratamiz. Ikkinchi ramkada nechta birlik bor?`, after: F([10,"a"],[u,"b"],[10-u,""]) },
-      { p:`10 − ${y} = □`, ans:10-y, hint:`${y} ni to‘la o‘nlikdan olamiz. O‘nlikda nechta qoldi?`, after: F([10-y,"a"],[y,"ax"],[u,"b"],[10-u,""]) },
-      { p:`${10-y} + ${u} = □`, ans:a, hint:`O‘nlikdan qolganiga ${u} ta birlikni qo‘shamiz.`, after: F([10-y,"a"],[y,"ax"],[u,"b"],[10-u,""]) } ],
-    chain: `${c} − ${y} = (10 − ${y}) + ${u} = ${10-y} + ${u} = ${a}` };
+  return { kind, top:[c,"−",y], a, under:1, oval:false, T,             // onlik: o'nlikdan ayirish
+    cL:{val:10, show:0}, cR:{val:u, ask:0, show:1},
+    rows:[[{val:10,show:1},"−",{val:y,show:1},{val:10-y,ask:1,show:2}], [{val:10-y,show:2},"+",{val:u,show:2},{val:a,ask:2,show:3}]], topSlot:{val:a, show:3} };
+}
+/* j — bajarilgan qadamlar soni; typed — bola hozir yozayotgan son */
+function olchaSVG(O, j, typed){
+  const INK="#1B2540", OK="#1F8A4C", ACT="#6A4CF0";
+  const H = 196 + O.rows.length*76, W=380;
+  const slot = (sl, shape, x, y) => {
+    const active = sl.ask===j, shown = j>=sl.show, txt = active ? (typed||"") : shown ? String(sl.val) : "";
+    const col = active ? ACT : (sl.ask!=null && shown ? OK : INK);
+    const st = active ? `stroke="${ACT}" stroke-width="4" stroke-dasharray="7 5" fill="#F3F0FF"` : `stroke="${INK}" stroke-width="3.2" fill="#fff"`;
+    const body = shape==="c" ? `<circle cx="${x}" cy="${y}" r="26" ${st}/>` : `<rect x="${x-34}" y="${y-28}" width="68" height="56" rx="11" ${st}/>`;
+    return body + `<text x="${x}" y="${y+11}" text-anchor="middle" font-family="Fredoka, sans-serif" font-weight="700" font-size="${shape==="c"?28:30}" fill="${col}">${esc(txt)}</text>`;
+  };
+  const T = (x, y, t, fs) => `<text x="${x}" y="${y}" text-anchor="middle" font-family="Fredoka, sans-serif" font-weight="700" font-size="${fs||40}" fill="${INK}">${esc(String(t))}</text>`;
+  const xs=[78,128,182,232], bx = O.under===2 ? xs[2] : xs[0], cy=150, cl=bx-34, cr=bx+34;
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Olcha usuli sxemasi">`;
+  if (O.oval){ // birinchi son va birinchi olcha bitta "10" bo'ladi
+    const mx=(xs[0]+cl)/2, my=(50+cy)/2, ang=Math.atan2(cl-xs[0], cy-50)*180/Math.PI;
+    s+=`<ellipse cx="${mx}" cy="${my}" rx="${O.top[0]>=10?44:34}" ry="${Math.hypot(cl-xs[0], cy-50)/2+34}" transform="rotate(${-ang} ${mx} ${my})" fill="none" stroke="${INK}" stroke-width="3" stroke-dasharray="8 7"/>`;
+  }
+  s+=T(xs[0],64,O.top[0]) + T(xs[1],64,O.top[1]) + T(xs[2],64,O.top[2]) + T(xs[3],64,"=");
+  s+=slot(O.topSlot, "r", 300, 50);
+  s+=`<path d="M${bx} 74 L${cl+10} ${cy-24} M${bx} 74 L${cr-10} ${cy-24}" stroke="${INK}" stroke-width="3.2" stroke-linecap="round" fill="none"/>`;
+  s+=slot(O.cL,"c",cl,cy) + slot(O.cR,"c",cr,cy);
+  O.rows.forEach((r,k)=>{ const y=236+k*76; s+=slot(r[0],"r",64,y) + T(128,y+13,r[1],34) + slot(r[2],"r",192,y) + T(250,y+13,"=",34) + slot(r[3],"r",314,y); });
+  return s+`</svg>`;
+}
+
+/* ================= QADAM-BAQADAM YECHISH =================
+   Bola usulni o'zi bajaradi: har qadamda bitta kichik misol, o'nlik ramka har qadamdan keyin o'zgaradi. */
+const STEP_KINDS = ["otib","otayir","onlik","katta"];
+const TEZ_KINDS  = ["otib","otayir"];          // "Tez qo'shamiz / Tez ayiramiz" (to'plamning 6–7-betlari)
+/* Sonlarni tanlash: 20 ichida yoki 100 gacha (katta sonlar) */
+function pickAdd(big){ let x, y; do { if (big){ x=RN(12,89); y=RN(2,9); } else { x=RN(2,9); y=RN(2,9); } } while (x%10===0 || x%10+y<=10 || x+y>99); return [x,y]; }
+function pickSub(big){ let c, y; do { if (big){ c=RN(21,98); y=RN(2,9); } else { c=RN(11,18); y=RN(2,9); } } while (c%10===0 || y<=c%10 || c-y<1); return [c,y]; }
+function stepProblem(kind, mode){
+  const tez = mode==="tez";
+  if (kind==="katta") kind = Math.random()<.5 ? "otibK" : "otayirK";
+  const big = kind.endsWith("K"); kind = kind.replace(/K$/,"");
+  if (kind==="otib"){
+    const [x,y]=pickAdd(big), T=x-x%10+10, need=T-x, rest=y-need, a=x+y;
+    const chain=`${x} + ${y} = ${a}:  ${x} + ${need} = ${T},  ${T} + ${rest} = ${a}`;
+    if (tez) return { task:`${x} + ${y}`, answer:a, olcha:olchaSpec("otib", x, y, true), chain, steps:[
+      { p:`${y} = ${need} + □`, ans:rest, hint:`Birinchi olchada ${need}: u ${x} ni ${T} gacha to‘ldiradi. Ikkinchi olchaga nechta qoladi?` },
+      { p:`${x} + ${y} = □`, ans:a, hint:`${x} va ${need} birga ${T}. Unga yana ${rest} ni qo‘sh.` } ] };
+    return { task:`${x} + ${y}`, answer:a, olcha:olchaSpec("otib", x, y), chain, steps:[
+      { p:`${x} + □ = ${T}`, ans:need, hint:`${x} ni ${T} gacha to‘ldirish uchun nechta kerak? Birinchi olchaga yoz.` },
+      { p:`${y} = ${need} + □`, ans:rest, hint:`${y} ni ikki olchaga ajratamiz: birinchi olchada ${need}. Ikkinchi olchaga nechta qoladi?` },
+      { p:`${T} + ${rest} = □`, ans:a, hint:`${x} va ${need} birga ${T} bo‘ldi. Endi ${T} ga ikkinchi olchadagi ${rest} ni qo‘sh.` } ] };
+  }
+  const [c,y]=pickSub(big), T=c-c%10, u=c-T, a=c-y;
+  if (kind==="otayir"){
+    const more=y-u, chain=`${c} − ${y} = ${a}:  ${c} − ${u} = ${T},  ${T} − ${more} = ${a}`;
+    if (tez) return { task:`${c} − ${y}`, answer:a, olcha:olchaSpec("otayir", c, y, true), chain, steps:[
+      { p:`${y} = ${u} + □`, ans:more, hint:`Birinchi olchada ${u}: ${c} − ${u} = ${T}. Ikkinchi olchaga nechta qoladi?` },
+      { p:`${c} − ${y} = □`, ans:a, hint:`${T} gacha ayirdik. Endi ${T} dan yana ${more} ni ayir.` } ] };
+    return { task:`${c} − ${y}`, answer:a, olcha:olchaSpec("otayir", c, y), chain, steps:[
+      { p:`${c} − □ = ${T}`, ans:u, hint:`${c} dan nechta ayirsak, ${T} qoladi? Birinchi olchaga yoz.` },
+      { p:`${y} = ${u} + □`, ans:more, hint:`${y} ni ikki olchaga ajratamiz: birinchisida ${u}. Ikkinchi olchaga nechta qoladi?` },
+      { p:`${c} − ${u} = □`, ans:T, hint:`Birinchi qator: ${c} dan birinchi olchadagi ${u} ni ayir.` },
+      { p:`${T} − ${more} = □`, ans:a, hint:`Ikkinchi qator: ${T} dan ikkinchi olchadagi ${more} ni ayir.` } ] };
+  }
+  // onlik: o'nlikdan ayirish (faqat 20 ichida)
+  return { task:`${c} − ${y}`, answer:a, olcha:olchaSpec("onlik", c, y), chain:`${c} − ${y} = ${a}:  10 − ${y} = ${10-y},  ${10-y} + ${u} = ${a}`, steps:[
+    { p:`${c} = 10 + □`, ans:u, hint:`${c} ni ikki olchaga ajratamiz: birinchisida 10. Ikkinchi olchaga nechta qoladi?` },
+    { p:`10 − ${y} = □`, ans:10-y, hint:`Birinchi qator: 10 dan ${y} ni ayir.` },
+    { p:`${10-y} + ${u} = □`, ans:a, hint:`Ikkinchi qator: qolganiga ikkinchi olchadagi ${u} ni qo‘sh.` } ] };
 }
 /* Bitta mashg'ulotda bir misol ikki marta tushmasin */
-function freshStep(T){ let P, g=0; do { P=stepProblem(T.kind); } while (T.used.has(P.task) && g++<60); T.used.add(P.task); return P; }
-function startSteps(kind, count){
+function freshStep(T){ let P, g=0; do { P=stepProblem(T.kind, T.mode); } while (T.used.has(P.task) && g++<60); T.used.add(P.task); return P; }
+function startSteps(kind, count, mode){
   S.quiz = null;
   const used = new Set();
-  S.steps = { kind, count:count||5, n:0, clean:0, used, P:null, j:0, typed:"", miss:0, hadMiss:false, done:false, fb:"", fbBad:false, back:"home" };
+  S.steps = { kind, mode:mode||"", count:count||10, n:0, clean:0, used, P:null, j:0, typed:"", miss:0, hadMiss:false, done:false, fb:"", fbBad:false, back:"home" };
   S.steps.P = freshStep(S.steps);
   go("quiz");
 }
 function rSteps(){
   const T=S.steps, P=T.P, el=$("#v-quiz"), info=G1_KINDS[T.kind];
   if (T.n >= T.count) return rStepsEnd();
-  const cells = T.j===0 ? P.start : P.steps[T.j-1].after;
-  const rows = P.steps.slice(0, Math.min(T.j+1, P.steps.length)).map((st,k)=>{
-    const done = k<T.j, val = done ? st.ans : (T.typed || "&nbsp;");
-    return `<div class="srow ${done?"done":"cur"}"><span class="sn">${done?"✓":k+1}</span><span class="num">${esc(st.p).replace("□", `<span class="slot">${val}</span>`)}</span></div>`;
-  }).join("");
+  const cur = P.steps[T.j];
+  const rows = T.done ? "" : `<div class="srow cur"><span class="sn">${T.j+1}/${P.steps.length}</span><span class="num">${esc(cur.p).replace("□", `<span class="slot">${T.typed || "&nbsp;"}</span>`)}</span></div>`;
   const keys=["1","2","3","4","5","6","7","8","9","0","⌫","OK"];
   el.innerHTML = `<div class="quiz"><div class="qhead">
-      <div><span class="eyebrow">${info.no}-bosqich · qadam-baqadam · ${T.n+1} / ${T.count}-misol</span><h2 style="font-size:22px">${esc(info.t)}</h2></div>
+      <div><span class="eyebrow">${info.no}-bosqich · ${T.mode==="tez"?"tez":"qadam-baqadam"} · ${T.n+1} / ${T.count}-misol</span><h2 style="font-size:22px">${esc(info.t)}</h2></div>
       <div class="row"><span class="stars num">★ ${S.stars}</span><button class="btn ghost sm" type="button" id="sExit">Chiqish</button></div></div>
     <div class="sheet ruled qcard stp" id="sCard">
-      <div class="task num">${esc(P.task)} = ?</div>
-      <div class="frames">${tenFrames(cells)}</div>
+      <div class="olcha">${olchaSVG(P.olcha, T.j, T.typed)}</div>
       <div style="display:flex;flex-direction:column;gap:6px">${rows}</div>
       ${T.done ? `<div class="chain num">${esc(P.chain)}</div>
         <div class="row" style="justify-content:flex-end"><button class="btn sun" type="button" id="sNext">${T.n+1<T.count?"Keyingi misol":"Natijani ko‘rish"}</button></div>`
@@ -857,16 +912,16 @@ function stepNextProblem(){
 function rStepsEnd(){
   const T=S.steps, info=G1_KINDS[T.kind];
   $("#v-quiz").innerHTML = `<div class="quiz"><div class="sheet result">
-    <span class="eyebrow">${info.no}-bosqich · ${esc(info.t)} · qadam-baqadam</span>
-    <div class="score-big num" style="color:${T.clean>=T.count-1?"var(--ok)":"var(--g2)"}">${T.clean}/${T.count}</div>
-    <h2 style="font-size:24px">${T.clean>=T.count-1?"Usulni tushunding! Endi tezkor testda sinab ko‘r.":"Yana bir marta qadam-baqadam ishlaylik."}</h2>
+    <span class="eyebrow">${info.no}-bosqich · ${esc(info.t)} · ${T.mode==="tez"?"tez":"qadam-baqadam"}</span>
+    <div class="score-big num" style="color:${T.clean>=T.count*.8?"var(--ok)":"var(--g2)"}">${T.clean}/${T.count}</div>
+    <h2 style="font-size:24px">${T.clean>=T.count*.8 ? (T.mode==="tez"||!TEZ_KINDS.includes(T.kind) ? "Barakalla! Endi tezkor testda sinab ko‘r." : "Usulni tushunding! Endi tez rejimda ishlab ko‘r.") : "Yana bir marta qadam-baqadam ishlaylik."}</h2>
     <p class="muted" style="margin:0">Xatosiz yechilgan misollar soni.</p>
     <div class="row" style="justify-content:center">
-      <button class="btn sun" type="button" id="seAgain">Yana 5 ta misol</button>
+      <button class="btn sun" type="button" id="seAgain">Yana ${T.count} ta misol</button>
       <button class="btn ghost" type="button" id="seTest">Tezkor testga o‘tish</button>
       <button class="btn ghost" type="button" id="seBack">Ortga</button>
     </div></div>${sign()}</div>`;
-  $("#seAgain").onclick=()=>startSteps(T.kind, T.count);
+  $("#seAgain").onclick=()=>startSteps(T.kind, T.count, T.mode);
   $("#seTest").onclick=()=>{ S.steps=null; startG1(T.kind, 10); };
   $("#seBack").onclick=()=>{ const b=T.back; S.steps=null; go(b); };
 }
@@ -1091,7 +1146,7 @@ function g1StepsHTML(){
   return `<div class="g1steps">${Object.entries(G1_KINDS).map(([k,v])=>{
     const inner = `<span class="row" style="gap:8px;align-items:center;flex-wrap:nowrap"><span class="no">${v.no}</span><b>${esc(v.t)}</b></span><span class="ex num">${esc(v.ex)}</span><small>${esc(v.d)}</small>`;
     return STEP_KINDS.includes(k)
-      ? `<div class="g1step">${inner}<div class="acts2"><button class="btn sm" type="button" data-g1s="${k}">Qadam-baqadam</button><button class="btn ghost sm" type="button" data-g1="${k}">Tezkor test</button></div></div>`
+      ? `<div class="g1step">${inner}<div class="acts2"><button class="btn sm" type="button" data-g1s="${k}">Qadam-baqadam</button>${TEZ_KINDS.includes(k)?`<button class="btn ghost sm" type="button" data-g1t="${k}">Tez</button>`:""}<button class="btn ghost sm" type="button" data-g1="${k}">Test</button></div></div>`
       : `<button class="g1step" type="button" data-g1="${k}">${inner}</button>`;
   }).join("")}</div>`;
 }
@@ -1110,8 +1165,8 @@ function rHome1(){
     <div class="sheet g1hero">
       <span class="eyebrow">1-sinf · Matematika</span>
       <h1 style="font-size:clamp(26px,4vw,38px);margin:0">20 ichida hisob</h1>
-      <p class="muted" style="margin:0;max-width:70ch">Har bir bosqichda uch qadam: <b>qadam-baqadam</b> usulni anglaydi, <b>tezkor test</b> esda qolganini tekshiradi, <b>bellashuv</b> tezlikni oshiradi. Bola qiynalsa, pastroq bosqichga qayting: 10 dan o‘tib qo‘shish son tarkibi va 10 gacha to‘ldirishni bilmasdan o‘zlashmaydi.</p>
-      <div class="row" role="group" aria-label="Testdagi misollar soni"><span class="muted" style="font-size:14px">Testda:</span>${[5,10,15,20].map(n=>`<button class="chip num" type="button" data-gc="${n}" aria-pressed="${M.count===n}">${n} misol</button>`).join("")}</div>
+      <p class="muted" style="margin:0;max-width:70ch">Har bir bosqichda uch qadam: <b>qadam-baqadam</b> usulni anglaydi, <b>tez</b> rejim (to‘plamning 6–7-betlari) uni mustahkamlaydi, <b>test</b> esda qolganini tekshiradi, <b>bellashuv</b> tezlikni oshiradi. Bola qiynalsa, pastroq bosqichga qayting: 10 dan o‘tib qo‘shish son tarkibi va 10 gacha to‘ldirishni bilmasdan o‘zlashmaydi.</p>
+      <div class="row" role="group" aria-label="Testdagi misollar soni"><span class="muted" style="font-size:14px">Bir mashg‘ulotda:</span>${[5,10,15,20].map(n=>`<button class="chip num" type="button" data-gc="${n}" aria-pressed="${M.count===n}">${n} misol</button>`).join("")}</div>
     </div>
     ${g1StepsHTML()}
     <div class="grid g2">
@@ -1129,7 +1184,8 @@ function rHome1(){
     </div>${sign()}`;
   $$("#v-home [data-gc]").forEach(c=>c.onclick=()=>{ M.count=+c.dataset.gc; rHome1(); });
   $$("#v-home [data-g1]").forEach(b=>b.onclick=()=>startG1(b.dataset.g1, M.count));
-  $$("#v-home [data-g1s]").forEach(b=>b.onclick=()=>startSteps(b.dataset.g1s));
+  $$("#v-home [data-g1s]").forEach(b=>b.onclick=()=>startSteps(b.dataset.g1s, M.count));
+  $$("#v-home [data-g1t]").forEach(b=>b.onclick=()=>startSteps(b.dataset.g1t, M.count, "tez"));
   $$("#v-home [data-g1d]").forEach(b=>b.onclick=()=>{ S.duel=null; S.duelPre={kind:"gen", kinds:[b.dataset.g1d], easy:false}; go("duel"); });
   const eg=$("#g1ErrGo"); if (eg) eg.onclick=()=>{ const qs=shuffle(g1ErrList().slice(0,10).map(g1FromErr)); S.quiz={ title:"Ko‘p adashilgan misollar", sub:"1-sinf · xatolar ustida ishlash", qs, i:0, res:[], answered:false, back:"home", src:{kind:"gen", kinds:["aralash1"], count:10, easy:false, title:"20 ichida aralash"} }; go("quiz"); };
   const ec=$("#g1ErrClr"); if (ec) ec.onclick=()=>{ if (confirm("Ko‘p adashilgan misollar ro‘yxati tozalansinmi?")){ G1ERR.set({}); rHome1(); } };
