@@ -627,6 +627,9 @@ body.no-scroll .pk-fab{display:none}
 .players.n3 .opt,.players.n4 .opt{padding:7px 10px;font-size:15px;min-height:0}
 .players.n4 .pbox .pq{font-size:clamp(17px,1.7vw,26px)} .players.n3 .pbox .pq{font-size:clamp(18px,1.9vw,26px)}
 .players.n3 .pbox .qctx,.players.n4 .pbox .qctx{font-size:11px}
+.d-snd .snd-b{color:var(--board-ink);border-color:rgba(255,255,255,.3)}
+.snd-b[aria-pressed="true"]{background:#FFD25A;color:#3a2a00;border-color:#FFD25A}
+.br-board .snd-b{color:var(--board-ink)}
 </style>
 </head>
 <body>
@@ -765,6 +768,7 @@ function recordAnswer(lessonId, ok){
 function go(view){
   if (view!=="quiz") S.steps = null;
   if (view!=="games" && typeof gmStop==="function") gmStop();
+  if (view!=="games" && view!=="duel" && typeof SND!=="undefined") { SND.musicStop(); }
   if (view!=="games" && typeof gmFullOff==="function" && gmIsFull()) gmFullOff();
   if (view==="games" && !GM.grade) GM.grade = LS.get("nx_gmgrade", 0) || null;
   if (+S.grade===1 && G1_HIDDEN_TABS.includes(view)) view = "home";
@@ -889,7 +893,7 @@ function gmSubjPicker(g, cur){
 function gmHeader(title){
   return `<div class="row" style="justify-content:space-between;align-items:center">
     <div><span class="eyebrow">${GM.grade}-sinf · o‘yin</span><h2 style="font-size:26px;margin:0">${esc(title)}</h2></div>
-    <div class="row" style="gap:8px"><button class="btn ghost sm" type="button" id="gmFull">${gmIsFull()?"✕ Kichraytirish":"⛶ Katta ekran"}</button><button class="btn ghost sm" type="button" id="gmBack">O‘yinlar ro‘yxati</button></div></div>`;
+    <div class="row" style="gap:8px">${sndBtns()}<button class="btn ghost sm" type="button" id="gmFull">${gmIsFull()?"✕ Kichraytirish":"⛶ Katta ekran"}</button><button class="btn ghost sm" type="button" id="gmBack">O‘yinlar ro‘yxati</button></div></div>`;
 }
 /* Katta ekran: brauzer qo'llasa — haqiqiy to'liq ekran, bo'lmasa (iPhone) — sahifani butun oynaga yoyish */
 function gmIsFull(){ const el=$("#v-games"); return !!(el && (document.fullscreenElement===el || el.classList.contains("pseudo-full"))); }
@@ -903,7 +907,7 @@ function gmFullToggle(){
 }
 function gmFullLabel(){ const b=$("#gmFull"); if (b) b.textContent = gmIsFull() ? "✕ Kichraytirish" : "⛶ Katta ekran"; }
 document.addEventListener("fullscreenchange", gmFullLabel);
-function gmBindBack(){ const b=$("#gmBack"); if (b) b.onclick=()=>{ gmFullOff(); gmStop(); GM.game=null; rGames(); }; const f=$("#gmFull"); if (f) f.onclick=gmFullToggle; }
+function gmBindBack(){ const b=$("#gmBack"); if (b) b.onclick=()=>{ gmFullOff(); gmStop(); SND.musicStop(); GM.game=null; rGames(); }; const f=$("#gmFull"); if (f) f.onclick=gmFullToggle; }
 function gmStop(){ if (GM.timer){ clearInterval(GM.timer); GM.timer=null; } }
 
 function rGames(){
@@ -997,7 +1001,7 @@ function arBox(i){
 function arBind(i){ $$(`#ab${i} .opt`).forEach(b=>b.addEventListener("pointerdown", e=>{ e.preventDefault(); arAnswer(i, b.dataset.o, b); })); }
 function arAnswer(i, v, btn){
   const A=GM.game, t=A.teams[i]; if (!A || A.cd>0 || A.winner!=null || t.lock) return; t.lock=true;
-  const ok=isRight(t.q, v);
+  const ok=isRight(t.q, v); SND.res(ok);
   $$(`#ab${i} .opt`).forEach(b=>{ if (isRight(t.q,b.dataset.o)) b.classList.add("ok"); else if (b===btn) b.classList.add("no"); });
   if (ok){ A.pos += i===0 ? -1 : 1; t.fb="Tortdik! 💪"; }
   else { A.pos += i===0 ? 1 : -1; t.fb=`Xato — arqon raqib tomonga bir qadam ketdi. To‘g‘ri javob: ${t.q.answer}`; }
@@ -1009,7 +1013,7 @@ function arAnswer(i, v, btn){
 function arCountdown(){
   const A=GM.game; gmStop();
   GM.timer=setInterval(()=>{ if (GM.game!==A){ gmStop(); return; } A.cd--; const n=$("#arCd");
-    if (A.cd>0){ if (n) n.textContent=A.cd; } else { gmStop(); rArqon(); } }, 900);
+    if (A.cd>0){ SND.beep(); if (n) n.textContent=A.cd; } else { SND.beep(true); gmStop(); rArqon(); } }, 900);
 }
 document.addEventListener("keydown", e=>{
   const A=GM.game; if (!A || A.id!=="arqon" || A.setup || A.winner!=null || A.cd>0 || $("#v-games").hidden) return;
@@ -1056,7 +1060,7 @@ function rZina(){
   gmBindBack();
   if (Z.state!=="play"){ $("#zAgain").onclick=()=>{ Z.setup=true; rZina(); }; return; }
   $$("#v-games .z-opts .opt").forEach(b=>b.onclick=()=>{
-    if (Z.lock) return; Z.lock=true; const ok=isRight(q,b.dataset.o);
+    if (Z.lock) return; Z.lock=true; const ok=isRight(q,b.dataset.o); SND.res(ok);
     $$("#v-games .z-opts .opt").forEach(x=>{ if (isRight(q,x.dataset.o)) x.classList.add("ok"); else if (x===b) x.classList.add("no"); });
     setTimeout(()=>{ Z.lock=false; Z.hidden=[]; gmStop();
       if (!ok){ Z.state="lost"; Z.last=q; }
@@ -1130,8 +1134,8 @@ function karraKey(k){
   if (k!=="OK"){ if (K.typed.length<3) K.typed+=k; return rKarra(); }
   if (!K.typed) return;
   const key = `${Math.min(K.q.a,K.q.b)}x${Math.max(K.q.a,K.q.b)}`, E=KERR.get();
-  if (+K.typed===K.q.ans){ K.step++; K.fb=""; K.show=null; if (E[key]){ E[key]--; if (E[key]<=0) delete E[key]; KERR.set(E); } if (K.step>=20){ K.over=true; confetti(); } else { K.q=karraQ(K); } K.typed=""; return rKarra(); }
-  K.hearts--; E[key]=(E[key]||0)+1; KERR.set(E);
+  if (+K.typed===K.q.ans){ SND.ok(); K.step++; K.fb=""; K.show=null; if (E[key]){ E[key]--; if (E[key]<=0) delete E[key]; KERR.set(E); } if (K.step>=20){ K.over=true; confetti(); } else { K.q=karraQ(K); } K.typed=""; return rKarra(); }
+  SND.no(); K.hearts--; E[key]=(E[key]||0)+1; KERR.set(E);
   K.show = { a:K.q.a, b:K.q.b, text: K.q.div ? `${K.q.a} × ${K.q.b} = ${K.q.a*K.q.b}, demak ${K.q.a*K.q.b} : ${K.q.a} = ${K.q.b}` : `${K.q.a} qatorda ${K.q.b} tadan: ${K.q.a} × ${K.q.b} = ${K.q.a*K.q.b}` };
   K.fb = `Xato. To‘g‘ri javob: ${K.q.ans}`; K.typed="";
   if (K.hearts<=0){ K.over=true; return rKarra(); }
@@ -1221,8 +1225,8 @@ function rSavat(){
   $$("#v-games [data-c]").forEach(b=>b.onclick=()=>{
     if (V.sel==null){ V.msg="Avval so‘zni bos."; V.bad=true; return rSavat(); }
     const x=V.words[V.sel];
-    if (x.c===b.dataset.c){ x.done=true; V.sel=null; V.msg= V.tf ? `To‘g‘ri: «${x.w}» — ${x.c}.` : `To‘g‘ri: «${x.w}» — ${x.c.toLowerCase()}.`; V.bad=false; if (V.words.every(y=>y.done)) confetti(); }
-    else { V.miss++; V.tries[x.w]=(V.tries[x.w]||0)+1; V.bad=true;
+    if (x.c===b.dataset.c){ SND.ok(); x.done=true; V.sel=null; V.msg= V.tf ? `To‘g‘ri: «${x.w}» — ${x.c}.` : `To‘g‘ri: «${x.w}» — ${x.c.toLowerCase()}.`; V.bad=false; if (V.words.every(y=>y.done)) confetti(); }
+    else { SND.no(); V.miss++; V.tries[x.w]=(V.tries[x.w]||0)+1; V.bad=true;
       V.msg = V.tf ? (V.tries[x.w]>=2 ? `«${x.w}» — «${x.c}» savatiga tegishli.` : `«${x.w}» bu savatga tushmaydi. Yana bir o‘ylab ko‘r.`) : V.tries[x.w]>=2 ? `«${x.w}» — bu ${x.c.toLowerCase()}.` : `«${x.w}» bu savatga tushmaydi. Unga qaysi so‘roq beriladi: kim? nima? qanday? nima qildi? nechta?`; }
     rSavat();
   });
@@ -1294,7 +1298,7 @@ function rHaYoq(){
       ${a!=null?`<div class="hint ${a===!!ok?"":"no"}" style="font-weight:600">${a===!!ok?"To‘g‘ri! ":"Noto‘g‘ri. "}${esc(ex)}</div><div><button class="btn sun" type="button" id="hyNext">${H.i+1<H.list.length?"Keyingi gap":"Natija"}</button></div>`:""}
     </div>${sign()}`;
   gmBindBack();
-  $$("#v-games [data-hy]").forEach(b=>b.onclick=()=>{ H.ans = b.dataset.hy==="1"; if (H.ans===!!ok) H.ok++; rHaYoq(); });
+  $$("#v-games [data-hy]").forEach(b=>b.onclick=()=>{ H.ans = b.dataset.hy==="1"; SND.res(H.ans===!!ok); if (H.ans===!!ok) H.ok++; rHaYoq(); });
   const n=$("#hyNext"); if (n) n.onclick=()=>{ H.i++; H.ans=null; rHaYoq(); };
 }
 
@@ -1404,7 +1408,7 @@ function rImlo(){
       ${a!=null?`<div class="hint ${Q.opts[a]===Q.r?"":"no"}" style="font-weight:600">${Q.opts[a]===Q.r?"To‘g‘ri! ":`To‘g‘risi: ${esc(Q.r)}. `}${esc(Q.e)}</div><div><button class="btn sun" type="button" id="imNext">${H.i+1<H.list.length?"Keyingisi":"Natija"}</button></div>`:""}
     </div>${sign()}`;
   gmBindBack();
-  $$("#v-games [data-im]").forEach(b=>b.onclick=()=>{ H.ans=+b.dataset.im; if (Q.opts[H.ans]===Q.r) H.ok++; rImlo(); });
+  $$("#v-games [data-im]").forEach(b=>b.onclick=()=>{ H.ans=+b.dataset.im; SND.res(Q.opts[H.ans]===Q.r); if (Q.opts[H.ans]===Q.r) H.ok++; rImlo(); });
   const n=$("#imNext"); if (n) n.onclick=()=>{ H.i++; H.ans=null; rImlo(); };
 }
 
@@ -1588,7 +1592,7 @@ function rSprint(){
       <p style="margin:0">60 soniyada imkon qadar ko‘p misol yeching. Javobni yozib, <b>Enter</b> bosing. Xato bo‘lsa, keyingi misolga o‘taveradi.</p>
       <p class="muted" style="margin:0">Shu qurilmadagi eng yaxshi natija: <b class="num">${V.best}</b></p>
       <button class="btn sun" type="button" id="spGo">Boshlash</button></div>${sign()}`;
-    gmBindBack(); $("#spGo").onclick=()=>{ V.state="play"; V.q=sprintQ(V); V.t0=Date.now(); GM.timer=setInterval(()=>{ V.left=Math.max(0,60-Math.floor((Date.now()-V.t0)/1000)); const el=$("#spLeft"); if(el) el.textContent=V.left; if(V.left<=0){ gmStop(); V.state="end"; if (V.ok>V.best){ V.best=V.ok; LS.set("nx_sprint"+V.g, V.ok); V.rec=true; } rSprint(); } },250); rSprint(); };
+    gmBindBack(); $("#spGo").onclick=()=>{ V.state="play"; V.q=sprintQ(V); V.t0=Date.now(); GM.timer=setInterval(()=>{ V.left=Math.max(0,60-Math.floor((Date.now()-V.t0)/1000)); const el=$("#spLeft"); if(el && el.textContent!=String(V.left)){ el.textContent=V.left; if (V.left>0 && V.left<=5) SND.tick(); } if(V.left<=0){ gmStop(); V.state="end"; if (V.ok>V.best){ V.best=V.ok; LS.set("nx_sprint"+V.g, V.ok); V.rec=true; } rSprint(); } },250); rSprint(); };
     return;
   }
   if (V.state==="end"){
@@ -1601,7 +1605,7 @@ function rSprint(){
     <form id="spF" class="row" style="gap:10px"><input class="in num" id="spIn" inputmode="numeric" autocomplete="off" style="font-size:28px;max-width:220px"><button class="btn sun" type="submit">OK</button></form>
     <div class="hint ${V.last===false?"no":""}" style="min-height:22px;font-weight:600">${V.last===false?esc("Xato: "+V.prev.q.replace("= ?","= "+V.prev.answer)):V.last?"To‘g‘ri!":""}</div></div>${sign()}`;
   gmBindBack(); const inp=$("#spIn"); inp.focus();
-  $("#spF").onsubmit=e=>{ e.preventDefault(); if(!inp.value.trim()) return; const ok=isRight(V.q, inp.value); if(ok) V.ok++; else V.bad++; V.last=ok; V.prev=V.q; V.q=sprintQ(V); rSprint(); };
+  $("#spF").onsubmit=e=>{ e.preventDefault(); if(!inp.value.trim()) return; const ok=isRight(V.q, inp.value); SND.res(ok); if(ok) V.ok++; else V.bad++; V.last=ok; V.prev=V.q; V.q=sprintQ(V); rSprint(); };
 }
 
 
@@ -1732,9 +1736,16 @@ function rBaraban(){
   $$("#v-games [data-bra]").forEach(b=>b.onclick=()=>{ if (B.spinning) return; const o=b.dataset.bra==="1"; if (o===B.old) return; B.old=o; LS.set("nx_brold", o); B.letter=null; B.word=null; B.used={}; rBaraban(); });
   $("#brHintT").onclick=()=>{ B.hint=!B.hint; rBaraban(); };
   const sh=$("#brShow"); if (sh) sh.onclick=()=>{ B.shown=true; rBaraban(); };
-  $$("#v-games [data-brg]").forEach(b=>b.onclick=()=>{ if (B.awarded) return; B.awarded=true; B.shown=true; B.score[+b.dataset.brg]++; rBaraban(); });
+  $$("#v-games [data-brg]").forEach(b=>b.onclick=()=>{ if (B.awarded) return; B.awarded=true; B.shown=true; B.score[+b.dataset.brg]++; SND.win(); rBaraban(); });
   $("#brEnd").onclick=()=>{ B.final=true; rBaraban(); if (B.score[0]!==B.score[1]) confetti(); };
   $("#brReset").onclick=()=>{ B.score=[0,0]; B.final=false; rBaraban(); };
+}
+/* Baraban aylanganda har bir katak o'tganda "chiq" — sekinlashib boradi */
+function brTicks(B, from, to, step){
+  const T=4200, ease=x=>{ /* cubic-bezier(.12,.75,.15,1) ga yaqin */ return 1-Math.pow(1-x,3.2); };
+  let last=Math.floor(from/step), t0=performance.now();
+  (function f(now){ if (GM.game!==B || !B.spinning) return; const x=Math.min(1,(now-t0)/T), a=from+(to-from)*ease(x), c=Math.floor(a/step);
+    if (c!==last){ last=c; SND.tick(); } if (x<1) requestAnimationFrame(f); })(t0);
 }
 function brSpin(){
   const B=GM.game; if (B.spinning) return;
@@ -1747,7 +1758,8 @@ function brSpin(){
   requestAnimationFrame(()=>{ if (g){ g.style.transition="transform 4.2s cubic-bezier(.12,.75,.15,1)"; g.style.transform=`rotate(${B.rot}deg)`; } });
   const before = B.rot - delta;
   if (g) g.style.transform=`rotate(${before}deg)`;
-  setTimeout(()=>{ if (GM.game!==B) return; B.spinning=false; B.word=brPickWord(B, B.letter); rBaraban(); }, 4400);
+  brTicks(B, before, B.rot, step);
+  setTimeout(()=>{ if (GM.game!==B) return; B.spinning=false; SND.ding(); B.word=brPickWord(B, B.letter); rBaraban(); }, 4400);
 }
 
 
@@ -1862,7 +1874,9 @@ function pkDraw(n){
   }
   LS.set("nx_called"+S.grade, called); return out;
 }
-function pkList(){ return (LS.get("nx_class"+S.grade, "")||"").split(/\n|,/).map(s=>s.trim()).filter(Boolean); }
+/* 1-«B» sinf (52-maktab) — faqat ismlar; familiya, tug‘ilgan sana va hujjat raqamlari kiritilmagan */
+const DEFAULT_CLASS = { 1: "Ibroximjon\nMuhammad\nImronaxon\nSafinabonu\nDiyora\nIfora\nSherzod\nImron\nIroda\nOsiyo\nShohruza\nBoburmirzo\nMuhammadyahyo\nAmirxamzat\nIbrohim\nNozanin\nMohlaroyim\nMuhammaddiyor\nNurjahon\nAzizbek\nSoliha\nHumoyun\nJavohir\nMuhammadnurshod\nMunisa\nArtur\nMuhammadyusuf\nMuhammadali\nUmarbek\nMohina\nIsmoiljon\nNurmuhammad\nMadina\nElyorbek\nXadicha\nFayzullo\nMuhammadsaid\nAbdulhamid\nAkramxon" };
+function pkList(){ const v=LS.get("nx_class"+S.grade, null); return ((v==null ? DEFAULT_CLASS[S.grade] : v)||"").split(/\n|,/).map(s=>s.trim()).filter(Boolean); }
 function pkCalled(){ return LS.get("nx_called"+S.grade, []); }
 function openPicker(){
   let m=$("#picker"); if (!m){ m=document.createElement("div"); m.id="picker"; m.className="pk-wrap"; document.body.appendChild(m); }
@@ -1983,6 +1997,46 @@ function rStats(){
 if ("serviceWorker" in navigator && location.protocol==="https:"){
   window.addEventListener("load", ()=>{ navigator.serviceWorker.register("sw.js").catch(()=>{}); });
 }
+
+/* =====================================================================
+   OVOZLAR VA MUSIQA (Web Audio — fayllarsiz, brauzerning o'zida tuziladi)
+   ===================================================================== */
+const SND = {
+  on: LS.get("nx_snd", true), music: false, ctx:null, master:null, mTimer:null, mStep:0,
+  ac(){ if (!this.ctx){ const C=window.AudioContext||window.webkitAudioContext; if (!C) return null; this.ctx=new C(); this.master=this.ctx.createGain(); this.master.gain.value=.55; this.master.connect(this.ctx.destination); } if (this.ctx.state==="suspended") this.ctx.resume(); return this.ctx; },
+  tone(f, d, type, vol, when, glide){ if (!this.on && !this._force) return; const c=this.ac(); if (!c) return; const t=c.currentTime+(when||0);
+    const o=c.createOscillator(), g=c.createGain(); o.type=type||"sine"; o.frequency.setValueAtTime(f,t); if (glide) o.frequency.exponentialRampToValueAtTime(glide, t+d);
+    g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(vol||.25, t+.012); g.gain.exponentialRampToValueAtTime(0.0001, t+d);
+    o.connect(g); g.connect(this.master); o.start(t); o.stop(t+d+.05); },
+  ok(){ this.tone(659,.12,"triangle",.28); this.tone(988,.22,"triangle",.28,.1); },
+  no(){ this.tone(220,.28,"sawtooth",.12,0,150); },
+  res(ok){ ok ? this.ok() : this.no(); },
+  tick(){ this.tone(1500,.03,"square",.07); },
+  beep(hi){ this.tone(hi?988:587,hi?.35:.16,"triangle",.3); },
+  ding(){ this.tone(1318,.5,"sine",.3); this.tone(1976,.6,"sine",.14,.03); },
+  win(){ [523,659,784,1047].forEach((f,i)=>this.tone(f,.22,"triangle",.28,i*.12)); this.tone(1047,.6,"triangle",.25,.5); this.tone(1319,.6,"sine",.15,.5); },
+  /* Quvnoq fon kuyi (muallifning o'z kuyi, pentatonika) */
+  MEL:[67,0,72,74,76,0,74,72, 69,0,72,0,67,0,0,0, 67,0,72,74,76,79,76,74, 72,0,69,0,72,0,0,0],
+  BAS:[48,48,55,55,45,45,52,52],
+  musicStart(){ if (this.mTimer) return; const c=this.ac(); if (!c) return; this.music=true; this.mStep=0;
+    const beat=60/118/2, mf=n=>440*Math.pow(2,(n-69)/12);
+    let next=c.currentTime+.05;
+    this.mTimer=setInterval(()=>{ if (!this.music){ return; }
+      while (next < c.currentTime+.25){ const i=this.mStep%32, n=this.MEL[i];
+        this._force=true;
+        if (n) this.tone(mf(n), beat*1.6, "triangle", .07, next-c.currentTime);
+        if (i%4===0) this.tone(mf(this.BAS[(i/4)%8]), beat*3.5, "sine", .08, next-c.currentTime);
+        if (i%2===1) this.tone(4000, .02, "square", .012, next-c.currentTime);
+        this._force=false;
+        next+=beat; this.mStep++; } }, 60); },
+  musicStop(){ this.music=false; if (this.mTimer){ clearInterval(this.mTimer); this.mTimer=null; } }
+};
+function sndBtns(){ return `<button class="btn ghost sm snd-b" type="button" data-snd title="Ovoz effektlari">${SND.on?"🔊":"🔇"}</button><button class="btn ghost sm snd-b" type="button" data-mus title="Fon musiqasi" aria-pressed="${SND.music}">${SND.music?"🎵 Musiqa: yoniq":"🎵 Musiqa"}</button>`; }
+document.addEventListener("click", e=>{
+  const s=e.target.closest && e.target.closest("[data-snd]"); if (s){ SND.on=!SND.on; LS.set("nx_snd", SND.on); $$("[data-snd]").forEach(b=>b.textContent=SND.on?"🔊":"🔇"); if (SND.on) SND.ok(); return; }
+  const m=e.target.closest && e.target.closest("[data-mus]"); if (m){ if (SND.music) SND.musicStop(); else SND.musicStart(); $$("[data-mus]").forEach(b=>{ b.textContent=SND.music?"🎵 Musiqa: yoniq":"🎵 Musiqa"; b.setAttribute("aria-pressed", SND.music); }); }
+});
+document.addEventListener("visibilitychange", ()=>{ if (document.hidden) SND.musicStop(); });
 
 /* ---------------- 6. SO'Z TARKIBI ---------------- */
 const tarkibTok = w => w.match(/[oOgG][‘'’ʻ]|[sScC][hH]|./g) || [];
@@ -2555,7 +2609,7 @@ function isRight(q, v){
 }
 function judge(v, btn){
   const Q=S.quiz; if (Q.answered) return; Q.answered=true;
-  const q=Q.qs[Q.i], ok=isRight(q,v); wrongTrack(q, ok);
+  const q=Q.qs[Q.i], ok=isRight(q,v); wrongTrack(q, ok); SND.res(ok);
   Q.res.push({ok, q, given:v}); recordAnswer(q.lessonId, ok); g1Mark(q, ok);
   if (q.type!=="input"){
     $$("#qCard .opt").forEach(b => { b.disabled=true; if (norm(b.dataset.o)===norm(q.answer)) b.classList.add("ok"); });
@@ -2901,7 +2955,7 @@ function rArena(){
   const n=D.players.length;
   $("#v-duel").innerHTML = `<div class="board duel-arena">
     <div class="row" style="justify-content:space-between"><div><span class="eyebrow" style="color:var(--chalk)">Duel · marra ${D.target} ball</span><h2 style="font-size:22px">${esc(D.title)}</h2></div>
-      <div class="row"><button class="btn ghost sm" style="color:var(--board-ink);border-color:rgba(255,255,255,.3)" type="button" id="dFull">⛶ To‘liq ekran</button><button class="btn ghost sm" style="color:var(--board-ink);border-color:rgba(255,255,255,.3)" type="button" id="dStop">To‘xtatish</button></div></div>
+      <div class="row d-snd">${sndBtns()}<button class="btn ghost sm" style="color:var(--board-ink);border-color:rgba(255,255,255,.3)" type="button" id="dFull">⛶ To‘liq ekran</button><button class="btn ghost sm" style="color:var(--board-ink);border-color:rgba(255,255,255,.3)" type="button" id="dStop">To‘xtatish</button></div></div>
     <div class="track"></div>
     <div class="players n${n}" style="grid-template-columns:repeat(${n},minmax(0,1fr))">${D.players.map((p,i)=>boxHTML(i)).join("")}</div>
     ${D.cd>0?`<div class="cdown"><b class="num" id="cdNum">${D.cd}</b></div>`:""}
@@ -2930,14 +2984,14 @@ function duelCountdown(D){
     if (S.duel!==D){ clearInterval(D._cdT); return; }
     D.cd--;
     const num=$("#cdNum");
-    if (D.cd>0){ if (num){ num.textContent=D.cd; num.style.animation="none"; void num.offsetWidth; num.style.animation=""; } }
-    else { clearInterval(D._cdT); D._cdT=null; const a=$("#v-duel .duel-arena"); if (a) a.classList.remove("counting");
+    if (D.cd>0){ SND.beep(); if (num){ num.textContent=D.cd; num.style.animation="none"; void num.offsetWidth; num.style.animation=""; } }
+    else { SND.beep(true); clearInterval(D._cdT); D._cdT=null; const a=$("#v-duel .duel-arena"); if (a) a.classList.remove("counting");
       const c=$("#v-duel .cdown"); if (c){ c.innerHTML=`<b>Boshla!</b>`; setTimeout(()=>c.remove(), 700); } }
   }, 900);
 }
 function duelAnswer(i, v, btn){
   const D=S.duel, p=D.players[i]; if (p.lock||D.winner||D.cd>0) return; p.lock=true;
-  const ok=isRight(p.q, v); recordAnswer(p.q.lessonId, ok); g1Mark(p.q, ok);
+  const ok=isRight(p.q, v); SND.res(ok); recordAnswer(p.q.lessonId, ok); g1Mark(p.q, ok);
   if (ok){ p.score++; p.fb="To‘g‘ri! Bir qadam oldinga."; }
   else { const back = p.score>0; p.score=Math.max(0, p.score-1); p.fb=`Xato${back?" — bir qadam orqaga":""}. To‘g‘ri javob: ${p.q.answer}`; }
   renderBox(i); renderTrack();
@@ -2950,6 +3004,7 @@ function duelAnswer(i, v, btn){
   setTimeout(()=>{ if(S.duel!==D||D.winner) return; nextDuelQ(p); p.fb=""; renderBox(i); }, ok?900:(p.q.g1?3800:1700));
 }
 function confetti(){
+  SND.win();
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const c=document.createElement("div"); c.className="confetti";
   const cols=["#F07A6A","#73A2E6","#F2CF5B","#55C487","#E0674F"];
