@@ -630,6 +630,20 @@ body.no-scroll .pk-fab{display:none}
 .d-snd .snd-b{color:var(--board-ink);border-color:rgba(255,255,255,.3)}
 .snd-b[aria-pressed="true"]{background:#FFD25A;color:#3a2a00;border-color:#FFD25A}
 .br-board .snd-b{color:var(--board-ink)}
+.pk-edit{background:#FFD25A;color:#3a2a00;border-color:#FFD25A;font-weight:800}
+.spad{display:grid;gap:8px;margin-top:14px;touch-action:manipulation;user-select:none}
+.spad.snum{grid-template-columns:repeat(3,1fr);max-width:380px}
+.spad.sabc{grid-template-columns:repeat(8,1fr)}
+.sk{min-height:56px;border-radius:12px;border:2px solid #d9def0;background:#fff;color:#1d2433;font-family:var(--f-display);font-size:24px;font-weight:700;cursor:pointer;padding:0;box-shadow:0 3px 0 #d9def0;touch-action:manipulation}
+.sabc .sk{min-height:48px;font-size:20px}
+.sk:active{transform:translateY(2px);box-shadow:0 1px 0 #d9def0;background:#EEE9FF}
+.sk.sok{background:#6A4BE8;border-color:#6A4BE8;color:#fff;box-shadow:0 3px 0 #4a31b8}
+.sk.sdel{background:#FFE9E4;border-color:#F3C3B8}
+.sk.ssw{font-size:16px;background:#F3F5FB}
+.sabc .sok,.sabc .sdel{grid-column:span 2} .snum .sabcbtn{grid-column:span 3;min-height:40px}
+@media (max-width:560px){ .spad.sabc{grid-template-columns:repeat(6,1fr)} .sabc .sk{font-size:18px;min-height:46px} }
+@media print{ .spad{display:none!important} }
+@media (max-width:760px){ body:has(.spad) .pk-fab{display:none} }
 </style>
 </head>
 <body>
@@ -1602,9 +1616,9 @@ function rSprint(){
   gmEl().innerHTML = `${gmHeader("Tezkor hisob · 60 soniya")}<div class="sheet qcard" style="display:flex;flex-direction:column;gap:14px">
     <div class="row" style="justify-content:space-between"><span class="num" style="font-size:22px">⏱ <b id="spLeft">${V.left}</b> s</span><span class="num" style="font-size:22px">✔ ${V.ok} · ✖ ${V.bad}</span></div>
     <p class="hy-q num" style="font-size:clamp(28px,6vw,44px)">${esc(V.q.q)}</p>
-    <form id="spF" class="row" style="gap:10px"><input class="in num" id="spIn" inputmode="numeric" autocomplete="off" style="font-size:28px;max-width:220px"><button class="btn sun" type="submit">OK</button></form>
+    <form id="spF" class="row" style="gap:10px"><input class="in num" id="spIn" inputmode="numeric" autocomplete="off" style="font-size:28px;max-width:220px"><button class="btn sun" type="submit">OK</button></form>${spadHTML("spIn","num",true)}
     <div class="hint ${V.last===false?"no":""}" style="min-height:22px;font-weight:600">${V.last===false?esc("Xato: "+V.prev.q.replace("= ?","= "+V.prev.answer)):V.last?"To‘g‘ri!":""}</div></div>${sign()}`;
-  gmBindBack(); const inp=$("#spIn"); inp.focus();
+  gmBindBack(); const inp=$("#spIn"); if (isTouch()) inp.setAttribute("inputmode","none"); else inp.focus();
   $("#spF").onsubmit=e=>{ e.preventDefault(); if(!inp.value.trim()) return; const ok=isRight(V.q, inp.value); SND.res(ok); if(ok) V.ok++; else V.bad++; V.last=ok; V.prev=V.q; V.q=sprintQ(V); rSprint(); };
 }
 
@@ -1878,16 +1892,17 @@ function pkDraw(n){
 const DEFAULT_CLASS = { 1: "Ibroximjon\nMuhammad\nImronaxon\nSafinabonu\nDiyora\nIfora\nSherzod\nImron\nIroda\nOsiyo\nShohruza\nBoburmirzo\nMuhammadyahyo\nAmirxamzat\nIbrohim\nNozanin\nMohlaroyim\nMuhammaddiyor\nNurjahon\nAzizbek\nSoliha\nHumoyun\nJavohir\nMuhammadnurshod\nMunisa\nArtur\nMuhammadyusuf\nMuhammadali\nUmarbek\nMohina\nIsmoiljon\nNurmuhammad\nMadina\nElyorbek\nXadicha\nFayzullo\nMuhammadsaid\nAbdulhamid\nAkramxon" };
 function pkList(){ const v=LS.get("nx_class"+S.grade, null); return ((v==null || !String(v).trim() ? DEFAULT_CLASS[S.grade] : v)||"").split(/\n|,/).map(s=>s.trim()).filter(Boolean); }
 function pkCalled(){ return LS.get("nx_called"+S.grade, []); }
-function openPicker(){
+function openPicker(edit){
   let m=$("#picker"); if (!m){ m=document.createElement("div"); m.id="picker"; m.className="pk-wrap"; document.body.appendChild(m); }
-  m.hidden=false; document.body.classList.add("no-scroll"); rPicker();
+  m.hidden=false; document.body.classList.add("no-scroll"); rPicker(edit);
 }
 function closePicker(){ const m=$("#picker"); if (m) m.hidden=true; document.body.classList.remove("no-scroll"); }
 function rPicker(edit){
   const m=$("#picker"), L=pkList(), C=pkCalled().filter(n=>L.includes(n)), left=L.filter(n=>!C.includes(n));
   const editing = edit || !L.length;
   m.innerHTML = `<div class="pk-box" role="dialog" aria-modal="true" aria-label="Kim javob beradi?">
-    <div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0;font-size:24px">🎯 Kim javob beradi?</h2><button class="btn ghost sm" type="button" id="pkClose">Yopish ✕</button></div>
+    <div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0;font-size:24px">🎯 Kim javob beradi?</h2><div class="row" style="gap:6px">${editing?"":`<button class="btn sm pk-edit" type="button" id="pkEdit2">✏️ O‘quvchilar ro‘yxati (${L.length})</button>`}<button class="btn ghost sm" type="button" id="pkClose">Yopish ✕</button></div></div>
+    <p class="muted" style="margin:0">${S.grade}-sinf ro‘yxati. O‘z o‘quvchilaringiz ismini «O‘quvchilar ro‘yxati» tugmasi orqali kiriting — faqat shu qurilmada saqlanadi.</p>
     ${editing ? `
       <p class="muted" style="margin:0">${S.grade}-sinf o‘quvchilari ismini kiriting — har bir ism yangi qatorda. Ro‘yxat shu qurilmada saqlanadi.</p>
       <textarea class="in" id="pkTa" rows="10" placeholder="Aziza&#10;Bobur&#10;Madina">${esc(L.join("\n"))}</textarea>
@@ -1902,12 +1917,12 @@ function rPicker(edit){
   $("#pkClose").onclick=closePicker;
   m.onclick=e=>{ if (e.target===m) closePicker(); };
   if (editing){
-    $("#pkSave").onclick=()=>{ LS.set("nx_class"+S.grade, $("#pkTa").value); LS.set("nx_called"+S.grade, []); PK.last=null; rPicker(); };
+    $("#pkSave").onclick=()=>{ LS.set("nx_class"+S.grade, $("#pkTa").value); LS.set("nx_called"+S.grade, []); PK.last=null; rPicker(); if ($("#dEditList") && typeof rDuel==="function") rDuel(); };
     const c=$("#pkCancel"); if (c) c.onclick=()=>rPicker();
     $("#pkDef").onclick=()=>{ $("#pkTa").value=DEFAULT_CLASS[1]; };
     return;
   }
-  $("#pkEdit").onclick=()=>rPicker(true);
+  $("#pkEdit").onclick=()=>rPicker(true); $("#pkEdit2").onclick=()=>rPicker(true);
   $$("#picker [data-pkn]").forEach(b=>b.onclick=()=>{ PK.n=+b.dataset.pkn; PK.list=null; rPicker(); });
   if (PK.n>1){ $("#pkGo").onclick=()=>{ if (PK.spinning) return; PK.spinning=true; $("#pkGo").disabled=true;
       const box=$("#picker .pk-many")||(()=>{ const d=document.createElement("div"); d.className="pk-many"; $("#picker .row[aria-label='Nechta o‘quvchi']").after(d); const old=$("#pkName"); if(old) old.remove(); return d; })();
@@ -2582,7 +2597,7 @@ function rQuiz(){
   if (!q._seen){ q._seen=true; markSeen(q); }
   const dots = Q.qs.map((_,k)=>`<i class="${k<Q.res.length?(Q.res[k].ok?"ok":"no"):k===Q.i?"cur":""}"></i>`).join("");
   const body = q.type==="input"
-    ? `<form class="ansrow" id="ansForm"><input class="in" id="ansIn" autocomplete="off" placeholder="Javobingizni yozing" aria-label="Javob"><button class="btn" type="submit">Tekshirish</button></form>`
+    ? `<form class="ansrow" id="ansForm"><input class="in" id="ansIn" autocomplete="off" placeholder="Javobingizni yozing" aria-label="Javob"><button class="btn" type="submit">Tekshirish</button></form>${spadHTML("ansIn", (q.gen||isNumQ(q))?"num":"abc")}`
     : `<div class="opts${q.g1?" big":""}">${q.shown.map((o,k)=>`<button class="opt" type="button" data-o="${esc(o)}"><span class="k">${keys[k]||k+1}</span><span>${esc(o)}</span></button>`).join("")}</div>`;
   el.innerHTML = `<div class="quiz">
     <div class="qhead">
@@ -2600,7 +2615,7 @@ function rQuiz(){
   </div>`;
   $("#qExit").onclick = () => { S.quiz=null; go(Q.back); };
   if (q.type==="input"){
-    const f=$("#ansForm"); $("#ansIn").focus(); if (q.gen) $("#ansIn").setAttribute("inputmode","numeric");
+    const f=$("#ansForm"); if (isTouch()) $("#ansIn").setAttribute("inputmode","none"); else { $("#ansIn").focus(); if (q.gen) $("#ansIn").setAttribute("inputmode","numeric"); }
     f.onsubmit = e => { e.preventDefault(); const v=$("#ansIn").value; if(!v.trim()){ $("#ansIn").focus(); return; } judge(v); };
   } else $$("#qCard .opt").forEach(b => b.onclick = () => judge(b.dataset.o, b));
 }
@@ -2615,7 +2630,7 @@ function judge(v, btn){
   if (q.type!=="input"){
     $$("#qCard .opt").forEach(b => { b.disabled=true; if (norm(b.dataset.o)===norm(q.answer)) b.classList.add("ok"); });
     if (!ok && btn) btn.classList.add("no");
-  } else { $("#ansIn").disabled=true; $("#ansForm button").disabled=true; }
+  } else { $("#ansIn").disabled=true; $("#ansForm button").disabled=true; const sp=$("#qCard .spad"); if (sp) sp.remove(); }
   if (!ok) $("#qCard").classList.add("shake");
   $("#qFb").innerHTML = `<div class="feedback ${ok?"ok":"no"}"><div>${ok?"To‘g‘ri! +1 yulduzcha":"Bu safar xato."}${!ok?` <span style="color:var(--ink)">To‘g‘ri javob: <b>${esc(q.answer)}</b></span>`:""}${q.g1 ? (ok ? `<p class="num">${esc(q.way)}</p>` : `${q.explain?`<p>${esc(q.explain)}</p>`:""}${q.viz}`) : q.explain?`<p>${esc(q.explain)}</p>`:""}</div></div>
     <div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn" type="button" id="qNext">${Q.i+1<Q.qs.length?"Keyingi savol":"Natijani ko‘rish"}</button></div>`;
@@ -2850,6 +2865,7 @@ function rDuel(){
         <div style="display:flex;flex-direction:column;gap:10px">
           ${[0,1,2,3].slice(0,cfg.n).map(i=>`<label class="f pc${i+1}" style="color:var(--pc)">${i+1}-o‘quvchi<input class="in" id="dName${i}" value="${esc(cfg.names[i])}" style="background:var(--board-2);color:var(--board-ink);border-color:transparent"></label>`).join("")}
           <button class="btn ghost sm" type="button" id="dPick" style="color:var(--board-ink);border-color:rgba(255,255,255,.3);align-self:flex-start">🎯 Ro‘yxatdan ${cfg.n} ta o‘quvchi tanlash</button>
+          <button class="btn sm pk-edit" type="button" id="dEditList" style="align-self:flex-start">✏️ O‘quvchilar ro‘yxatini tahrirlash (${pkList().length})</button>
         </div>
       </div>
       <div class="row" style="margin-top:18px">
@@ -2863,6 +2879,7 @@ function rDuel(){
   $$("#v-duel [data-pn]").forEach(b=>b.onclick=()=>{ readNames(); readSrc(); cfg.n=+b.dataset.pn; rDuel(); });
   $$("#v-duel [data-tg]").forEach(b=>b.onclick=()=>{ readNames(); readSrc(); cfg.target=+b.dataset.tg; rDuel(); });
   $("#dGo").onclick=()=>{ readNames(); readSrc(); startDuel(); };
+  $("#dEditList").onclick=()=>{ readSrc(); openPicker(true); };
   $("#dPick").onclick=()=>{ readSrc(); if (!pkList().length){ toast("Avval sinf ro‘yxatini kiriting"); openPicker(); return; } const ns=pkDraw(cfg.n); ns.forEach((x,i)=>cfg.names[i]=x); rDuel(); toast(ns.join(", ")+" — bellashuvga!"); };
 }
 function startDuel(){
@@ -2903,6 +2920,25 @@ function nextDuelQ(p){
 const DUEL_KEYS=[["1","2","3","4"],["7","8","9","0"],["V","B","N","M"],["Q","W","E","R"]];
 const ABC=["a","b","d","e","f","g","h","i","j","k","l","m","n","o","p","q","r","s","t","u","v","x","y","z","o‘","g‘","-","␣"];
 const isNumQ = q => /^\d+$/.test(String(q.answer).trim());
+/* ---- Ekrandagi o'z klaviatura (raqamlar / harflar) — sensorli doska va planshet uchun ---- */
+const SPAD_ABC=["a","b","d","e","f","g","h","i","j","k","l","m","n","o","p","q","r","s","t","u","v","x","y","z","o‘","g‘","sh","ch","-","␣"];
+function spadHTML(forId, mode, only){
+  const num = mode==="num";
+  const keys = num ? ["1","2","3","4","5","6","7","8","9","⌫","0","OK"] : [...SPAD_ABC,"123","⌫","OK"];
+  return `<div class="spad ${num?"snum":"sabc"}" data-spad="${forId}" data-mode="${mode}">${keys.map(k=>`<button type="button" class="sk ${k==="OK"?"sok":k==="⌫"?"sdel":k==="123"||k==="abc"?"ssw":""}" data-sk="${k}" aria-label="${k==="␣"?"bo‘sh joy":k==="⌫"?"o‘chirish":k}">${k==="␣"?"bo‘sh joy":k}</button>`).join("")}${num&&!only?`<button type="button" class="sk ssw sabcbtn" data-sk="abc">abc</button>`:""}</div>`;
+}
+document.addEventListener("click", e=>{
+  const b=e.target.closest && e.target.closest("[data-sk]"); if (!b) return;
+  const pad=b.closest("[data-spad]"), inp=document.getElementById(pad.dataset.spad); if (!inp || inp.disabled) return;
+  const k=b.dataset.sk;
+  if (k==="⌫") inp.value=inp.value.slice(0,-1);
+  else if (k==="OK"){ const f=inp.form; if (f){ if (f.requestSubmit) f.requestSubmit(); else f.dispatchEvent(new Event("submit",{cancelable:true})); } return; }
+  else if (k==="123"||k==="abc"){ pad.outerHTML=spadHTML(pad.dataset.spad, k==="123"?"num":"abc"); return; }
+  else inp.value += (k==="␣"?" ":k);
+  inp.dispatchEvent(new Event("input",{bubbles:true}));
+});
+const isTouch = () => matchMedia("(pointer:coarse)").matches || navigator.maxTouchPoints>0;
+
 function kpadHTML(i,q){
   const keys = isNumQ(q) ? ["1","2","3","4","5","6","7","8","9","⌫","0","OK"] : [...ABC,"⌫","OK"];
   return `<div class="kpad ${isNumQ(q)?"knum":"kabc"}" data-kp="${i}">${keys.map(k=>`<button type="button" class="kk ${k==="OK"?"kok":k==="⌫"?"kdel":""}" data-k="${k}" aria-label="${k==="␣"?"bo‘sh joy":k==="⌫"?"o‘chirish":k}">${k}</button>`).join("")}</div>`;
