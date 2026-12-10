@@ -1876,7 +1876,7 @@ function pkDraw(n){
 }
 /* 1-«B» sinf (52-maktab) — faqat ismlar; familiya, tug‘ilgan sana va hujjat raqamlari kiritilmagan */
 const DEFAULT_CLASS = { 1: "Ibroximjon\nMuhammad\nImronaxon\nSafinabonu\nDiyora\nIfora\nSherzod\nImron\nIroda\nOsiyo\nShohruza\nBoburmirzo\nMuhammadyahyo\nAmirxamzat\nIbrohim\nNozanin\nMohlaroyim\nMuhammaddiyor\nNurjahon\nAzizbek\nSoliha\nHumoyun\nJavohir\nMuhammadnurshod\nMunisa\nArtur\nMuhammadyusuf\nMuhammadali\nUmarbek\nMohina\nIsmoiljon\nNurmuhammad\nMadina\nElyorbek\nXadicha\nFayzullo\nMuhammadsaid\nAbdulhamid\nAkramxon" };
-function pkList(){ const v=LS.get("nx_class"+S.grade, null); return ((v==null ? DEFAULT_CLASS[S.grade] : v)||"").split(/\n|,/).map(s=>s.trim()).filter(Boolean); }
+function pkList(){ const v=LS.get("nx_class"+S.grade, null); return ((v==null || !String(v).trim() ? DEFAULT_CLASS[S.grade] : v)||"").split(/\n|,/).map(s=>s.trim()).filter(Boolean); }
 function pkCalled(){ return LS.get("nx_called"+S.grade, []); }
 function openPicker(){
   let m=$("#picker"); if (!m){ m=document.createElement("div"); m.id="picker"; m.className="pk-wrap"; document.body.appendChild(m); }
@@ -1891,7 +1891,7 @@ function rPicker(edit){
     ${editing ? `
       <p class="muted" style="margin:0">${S.grade}-sinf o‘quvchilari ismini kiriting — har bir ism yangi qatorda. Ro‘yxat shu qurilmada saqlanadi.</p>
       <textarea class="in" id="pkTa" rows="10" placeholder="Aziza&#10;Bobur&#10;Madina">${esc(L.join("\n"))}</textarea>
-      <div class="row"><button class="btn sun" type="button" id="pkSave">Saqlash</button>${L.length?`<button class="btn ghost" type="button" id="pkCancel">Bekor qilish</button>`:""}</div>` : `
+      <div class="row"><button class="btn sun" type="button" id="pkSave">Saqlash</button><button class="btn ghost" type="button" id="pkDef">1-«B» ro‘yxatini qo‘yish</button>${L.length?`<button class="btn ghost" type="button" id="pkCancel">Bekor qilish</button>`:""}</div>` : `
       <div class="row" role="group" aria-label="Nechta o‘quvchi" style="justify-content:center;gap:6px">${[1,2,3,4].map(k=>`<button class="chip num" type="button" data-pkn="${k}" aria-pressed="${PK.n===k}">${k} ta</button>`).join("")}</div>
       ${PK.n>1 && PK.list ? `<div class="pk-many">${PK.list.map((x,i)=>`<div class="pc${i+1}"><span class="num">${i+1}</span>${esc(x)}</div>`).join("")}</div>` : `<div class="pk-name" id="pkName">${PK.last&&PK.n===1?esc(PK.last):"?"}</div>`}
       <p class="muted" style="margin:0;text-align:center">Navbatda: <b class="num">${left.length}</b> / ${L.length} ta o‘quvchi${left.length?"":" — hamma chiqdi, yangi aylana boshlanadi"}</p>
@@ -1904,6 +1904,7 @@ function rPicker(edit){
   if (editing){
     $("#pkSave").onclick=()=>{ LS.set("nx_class"+S.grade, $("#pkTa").value); LS.set("nx_called"+S.grade, []); PK.last=null; rPicker(); };
     const c=$("#pkCancel"); if (c) c.onclick=()=>rPicker();
+    $("#pkDef").onclick=()=>{ $("#pkTa").value=DEFAULT_CLASS[1]; };
     return;
   }
   $("#pkEdit").onclick=()=>rPicker(true);
